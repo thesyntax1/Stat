@@ -2,6 +2,7 @@ name: CI
 
 permissions:
   contents: read
+  issues: write
 
 on:
   push:
@@ -45,16 +46,29 @@ jobs:
       - name: WPF startup smoke test
         shell: pwsh
         run: |
-          $exe = Join-Path $PWD "artifacts/publish/StatMonitor.exe"
-          if (-not (Test-Path $exe)) { throw "StatMonitor.exe was not published." }
-          $process = Start-Process -FilePath $exe -WindowStyle Hidden -PassThru
+          $ErrorActionPreference = 'Stop'
           try {
-            Start-Sleep -Seconds 8
-            if ($process.HasExited) {
-              throw "StatMonitor exited during startup with code $($process.ExitCode)"
+            $exe = Join-Path $PWD "artifacts/publish/StatMonitor.exe"
+            if (-not (Test-Path $exe)) { throw "StatMonitor.exe was not published." }
+            $process = Start-Process -FilePath $exe -WindowStyle Hidden -PassThru
+            try {
+              Start-Sleep -Seconds 8
+              if ($process.HasExited) {
+                throw "StatMonitor exited during startup with code $($process.ExitCode)"
+              }
+              Write-Output "StatMonitor WPF startup smoke test passed."
+            } finally {
+              if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
+              $process.Dispose()
             }
-            Write-Output "StatMonitor WPF startup smoke test passed."
-          } finally {
-            if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
-            $process.Dispose()
+          } catch {
+            $_ | Out-String | Tee-Object -FilePath smoke.log
+            exit 1
           }
+
+      - name: Report smoke errors
+        if: failure()
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh issue create --repo ${{ github.repository }} --title "CI smoke debug ${{ github.run_id }}" --body-file smoke.log
