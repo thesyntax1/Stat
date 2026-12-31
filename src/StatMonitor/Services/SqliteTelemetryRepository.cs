@@ -372,19 +372,26 @@ public sealed class SqliteTelemetryRepository : ITelemetryRepository
         SqliteTransaction transaction,
         SystemSnapshot snapshot)
     {
-        using var command = CreateCommand(connection, transaction,
-            "INSERT INTO system_samples (sample_timestamp, computer_name, cpu_percent, memory_used_bytes, memory_total_bytes, process_count, connection_count, warnings, is_complete) VALUES ($timestamp, $computer, $cpu, $memoryUsed, $memoryTotal, $processes, $connections, $warnings, $complete); SELECT last_insert_rowid();");
-        AddParameter(command, "$timestamp", TimestampText(snapshot.Timestamp));
-        AddParameter(command, "$computer", snapshot.SystemInfo?.ComputerName ?? Environment.MachineName);
-        AddParameter(command, "$cpu", snapshot.Cpu.LoadPercent);
-        AddParameter(command, "$memoryUsed", snapshot.Memory.UsedBytes);
-        AddParameter(command, "$memoryTotal", snapshot.Memory.TotalBytes);
-        AddParameter(command, "$processes", snapshot.Processes.Count);
-        AddParameter(command, "$connections", snapshot.Connections.Count);
-        AddParameter(command, "$warnings", JsonSerializer.Serialize(snapshot.Warnings));
-        var isComplete = snapshot.ProviderHealth.Count == 0 || snapshot.ProviderHealth.All(item => item.IsHealthy);
-        AddParameter(command, "$complete", isComplete ? 1 : 0);
-        return Convert.ToInt64(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+        using (var command = CreateCommand(connection, transaction,
+                   "INSERT INTO system_samples (sample_timestamp, computer_name, cpu_percent, memory_used_bytes, memory_total_bytes, process_count, connection_count, warnings, is_complete) VALUES ($timestamp, $computer, $cpu, $memoryUsed, $memoryTotal, $processes, $connections, $warnings, $complete);"))
+        {
+            AddParameter(command, "$timestamp", TimestampText(snapshot.Timestamp));
+            AddParameter(command, "$computer", snapshot.SystemInfo?.ComputerName ?? Environment.MachineName);
+            AddParameter(command, "$cpu", snapshot.Cpu.LoadPercent);
+            AddParameter(command, "$memoryUsed", snapshot.Memory.UsedBytes);
+            AddParameter(command, "$memoryTotal", snapshot.Memory.TotalBytes);
+            AddParameter(command, "$processes", snapshot.Processes.Count);
+            AddParameter(command, "$connections", snapshot.Connections.Count);
+            AddParameter(command, "$warnings", JsonSerializer.Serialize(snapshot.Warnings));
+            var isComplete = snapshot.ProviderHealth.Count == 0 || snapshot.ProviderHealth.All(item => item.IsHealthy);
+            AddParameter(command, "$complete", isComplete ? 1 : 0);
+            command.ExecuteNonQuery();
+        }
+
+        using var idCommand = connection.CreateCommand();
+        idCommand.Transaction = transaction;
+        idCommand.CommandText = "SELECT last_insert_rowid();";
+        return Convert.ToInt64(idCommand.ExecuteScalar(), CultureInfo.InvariantCulture);
     }
 
     private static void AddParameter(SqliteCommand command, string name, object? value)
