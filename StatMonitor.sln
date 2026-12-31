@@ -4,6 +4,8 @@ VisualStudioVersion = 17.0.31903.59
 MinimumVisualStudioVersion = 10.0.40219.1
 Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "StatMonitor", "src\StatMonitor\StatMonitor.csproj", "{8B6B2D4E-4D6A-4C0D-9E4B-7A1F0C2D8A11}"
 EndProject
+Project("{9A19103F-16F7-4668-BE54-9A1E7A4F7556}") = "StatMonitor.Tests", "tests\StatMonitor.Tests\StatMonitor.Tests.csproj", "{A1B2C3D4-1111-4222-8333-444455556666}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -14,5 +16,9 @@ Global
 		{8B6B2D4E-4D6A-4C0D-9E4B-7A1F0C2D8A11}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{8B6B2D4E-4D6A-4C0D-9E4B-7A1F0C2D8A11}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{8B6B2D4E-4D6A-4C0D-9E4B-7A1F0C2D8A11}.Release|Any CPU.Build.0 = Release|Any CPU
+		{A1B2C3D4-1111-4222-8333-444455556666}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{A1B2C3D4-1111-4222-8333-444455556666}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{A1B2C3D4-1111-4222-8333-444455556666}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{A1B2C3D4-1111-4222-8333-444455556666}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 EndGlobal

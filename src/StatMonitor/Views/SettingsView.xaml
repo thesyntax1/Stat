@@ -27,6 +27,30 @@
                         <TextBox Text="{Binding Settings.MaxProcesses}" DockPanel.Dock="Right"
                                  Width="110" HorizontalAlignment="Right" />
                     </DockPanel>
+                    <DockPanel Margin="0,14,0,0">
+                        <TextBlock Text="SQLite yazma aralığı (saniye)" DockPanel.Dock="Left"
+                                   Foreground="{DynamicResource TextPrimary}" />
+                        <TextBox Text="{Binding Settings.TelemetryStorageIntervalSeconds}" DockPanel.Dock="Right"
+                                 Width="110" HorizontalAlignment="Right" />
+                    </DockPanel>
+                    <DockPanel Margin="0,14,0,0">
+                        <TextBlock Text="Telemetri saklama süresi (gün)" DockPanel.Dock="Left"
+                                   Foreground="{DynamicResource TextPrimary}" />
+                        <TextBox Text="{Binding Settings.TelemetryRetentionDays}" DockPanel.Dock="Right"
+                                 Width="110" HorizontalAlignment="Right" />
+                    </DockPanel>
+                    <DockPanel Margin="0,14,0,0">
+                        <TextBlock Text="Provider timeout (milisaniye)" DockPanel.Dock="Left"
+                                   Foreground="{DynamicResource TextPrimary}" />
+                        <TextBox Text="{Binding Settings.ProviderTimeoutMilliseconds}" DockPanel.Dock="Right"
+                                 Width="110" HorizontalAlignment="Right" />
+                    </DockPanel>
+                    <DockPanel Margin="0,14,0,0">
+                        <TextBlock Text="Provider retry sayısı" DockPanel.Dock="Left"
+                                   Foreground="{DynamicResource TextPrimary}" />
+                        <TextBox Text="{Binding Settings.ProviderRetryCount}" DockPanel.Dock="Right"
+                                 Width="110" HorizontalAlignment="Right" />
+                    </DockPanel>
                 </StackPanel>
             </Border>
 
@@ -102,7 +126,7 @@
                     <CheckBox Content="Koyu tema" IsChecked="{Binding DarkMode}" Margin="0,16,0,0" />
                     <Button Content="Ayarları kaydet" Command="{Binding SaveSettingsCommand}"
                             Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Left" Margin="0,20,0,0" />
-                    <TextBlock Text="Ayarlar %APPDATA%\\StatMonitor\\settings.json; uyarı geçmişi alert-history.jsonl konumunda saklanır."
+                    <TextBlock Text="Ayarlar %APPDATA%\\StatMonitor\\settings.json; uyarı geçmişi alert-history.jsonl, kalıcı telemetri telemetry.db dosyasında saklanır."
                                Margin="0,14,0,0" Style="{StaticResource CaptionStyle}" />
                     <TextBlock Text="Değişikliklerin örnekleme aralığına yansıması için ayarları kaydedin."
                                Margin="0,6,0,0" Style="{StaticResource CaptionStyle}" />

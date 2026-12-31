@@ -12,4 +12,9 @@ TestResults/
 # Local settings and logs must never be committed
 settings.json
 alert-history.jsonl
+telemetry.db
+telemetry.db-shm
+telemetry.db-wal
+*.db-journal
 *.log
+artifacts/

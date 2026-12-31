@@ -12,4 +12,5 @@ public sealed record SystemSnapshot(
     public IReadOnlyList<NetworkSnapshot> Networks { get; init; } = Array.Empty<NetworkSnapshot>();
     public IReadOnlyList<NetworkConnectionSnapshot> Connections { get; init; } = Array.Empty<NetworkConnectionSnapshot>();
     public SystemInfoSnapshot? SystemInfo { get; init; }
+    public IReadOnlyList<ProviderHealthSnapshot> ProviderHealth { get; init; } = Array.Empty<ProviderHealthSnapshot>();
 }

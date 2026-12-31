@@ -31,7 +31,7 @@
                         <TextBlock Text="{Binding MemoryPercent, Converter={StaticResource PercentConverter}}"
                                    Style="{StaticResource MetricValueStyle}" Margin="0,10,0,0" />
                         <ProgressBar Value="{Binding MemoryPercent}" Margin="0,14,0,12" />
-                        <TextBlock Text="{Binding MemorySummary}" Style="{StaticResource CaptionStyle}" />
+                        <TextBlock Text="{Binding MemoryDataStatusText}" Style="{StaticResource CaptionStyle}" TextWrapping="Wrap" />
                     </StackPanel>
                 </Border>
 
@@ -100,6 +100,25 @@
                                 Style="{StaticResource SubtleButtonStyle}" Margin="0,8,0,0" />
                     </StackPanel>
                 </Grid>
+            </Border>
+
+            <Border Style="{StaticResource CardStyle}" Margin="0,20,0,0">
+                <StackPanel>
+                    <TextBlock Text="Telemetri güvenilirliği" Style="{StaticResource SectionTitleStyle}" />
+                    <TextBlock Text="{Binding TelemetryHealthSummary}" Margin="0,6,0,0"
+                               Foreground="{DynamicResource TextPrimary}" />
+                    <TextBlock Text="{Binding TelemetryStorageStatus}" Margin="0,4,0,0"
+                               Style="{StaticResource CaptionStyle}" TextWrapping="Wrap" />
+                    <DataGrid ItemsSource="{Binding ProviderHealth}" Height="150" Margin="0,12,0,0"
+                              HeadersVisibility="Column" SelectionMode="Single" IsReadOnly="True">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Provider" Binding="{Binding Name}" Width="*" />
+                            <DataGridTextColumn Header="Durum" Binding="{Binding StatusText}" Width="90" />
+                            <DataGridTextColumn Header="Son başarılı ölçüm" Binding="{Binding LastSuccessfulText}" Width="170" />
+                            <DataGridTextColumn Header="Hata" Binding="{Binding LastError}" Width="2*" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </StackPanel>
             </Border>
 
             <Grid Margin="0,20,0,0">

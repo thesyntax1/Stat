@@ -7,6 +7,7 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using StatMonitor.Models;
 using StatMonitor.Services;
+using StatMonitor.Telemetry;
 
 namespace StatMonitor.ViewModels;
 
@@ -15,12 +16,15 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private readonly ISystemMonitor _monitor;
     private readonly ISettingsService _settingsService;
     private readonly IAlertHistoryService _alertHistory;
+    private readonly ITelemetryRepository _telemetryRepository;
     private readonly DispatcherTimer _timer;
     private readonly CancellationTokenSource _cts = new();
     private readonly HashSet<string> _activeThresholds = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _knownListeners = new(StringComparer.OrdinalIgnoreCase);
     private readonly HashSet<string> _knownUnknownConnections = new(StringComparer.OrdinalIgnoreCase);
     private bool _networkBaselineInitialized;
+    private DateTime _lastTelemetryStorageAttempt = DateTime.MinValue;
+    private DateTime _lastTelemetryPruneAttempt = DateTime.MinValue;
 
     private SystemSnapshot? _snapshot;
     private SystemInfoSnapshot? _systemInfo;
@@ -32,6 +36,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private string _currentPage = "Dashboard";
     private string _connectionStatus = "Başlatılıyor…";
     private string _statusMessage = "İlk örnek bekleniyor…";
+    private string _telemetryStorageStatus = "Kalıcı telemetri hazırlanıyor…";
     private DateTime _lastUpdated = DateTime.Now;
     private double _cpuPercent;
     private int _cpuCoreCount;
@@ -59,18 +64,24 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private string _alertSeverityFilter = "All";
 
     public MainViewModel()
-        : this(new WmiSystemMonitor(), new SettingsService(), new AlertHistoryService())
+        : this(
+            new WmiSystemMonitor(),
+            new SettingsService(),
+            new AlertHistoryService(),
+            new SqliteTelemetryRepository())
     {
     }
 
     internal MainViewModel(
         ISystemMonitor monitor,
         ISettingsService settingsService,
-        IAlertHistoryService? alertHistoryService = null)
+        IAlertHistoryService? alertHistoryService = null,
+        ITelemetryRepository? telemetryRepository = null)
     {
         _monitor = monitor ?? throw new ArgumentNullException(nameof(monitor));
         _settingsService = settingsService ?? throw new ArgumentNullException(nameof(settingsService));
         _alertHistory = alertHistoryService ?? new AlertHistoryService();
+        _telemetryRepository = telemetryRepository ?? new SqliteTelemetryRepository();
 
         FilteredProcesses = CollectionViewSource.GetDefaultView(Processes);
         FilteredProcesses.Filter = ProcessFilterPredicate;
@@ -114,6 +125,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public ObservableCollection<RemoteEndpointSnapshot> RemoteEndpoints { get; } = new();
     public ObservableCollection<ProcessSnapshot> TopProcesses { get; } = new();
     public ObservableCollection<ProcessTreeNode> ProcessTree { get; } = new();
+    public ObservableCollection<ProviderHealthSnapshot> ProviderHealth { get; } = new();
     public ObservableCollection<RemoteEndpointSnapshot> TopRemoteEndpoints { get; } = new();
     public ObservableCollection<double> CpuHistory { get; } = new();
     public ObservableCollection<double> MemoryHistory { get; } = new();
@@ -270,6 +282,33 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         private set => SetProperty(ref _lastUpdated, value);
     }
 
+    public string TelemetryStorageStatus
+    {
+        get => _telemetryStorageStatus;
+        private set => SetProperty(ref _telemetryStorageStatus, value);
+    }
+
+    public string TelemetryHealthSummary
+    {
+        get
+        {
+            if (_snapshot is null)
+            {
+                return "Provider sağlığı bekleniyor";
+            }
+
+            var unhealthy = _snapshot.ProviderHealth.Where(provider => !provider.IsHealthy).ToArray();
+            return unhealthy.Length == 0
+                ? $"{_snapshot.ProviderHealth.Count} provider sağlıklı"
+                : $"{unhealthy.Length} provider hatalı · {_snapshot.ProviderHealth.Count - unhealthy.Length} sağlıklı";
+        }
+    }
+
+    public string CpuDataStatusText => ProviderStatusText("CPU", CpuFrequencyText);
+    public string MemoryDataStatusText => ProviderStatusText("Memory", MemorySummary);
+    public string DiskDataStatusText => ProviderStatusText("Disk", DiskSummary);
+    public string NetworkDataStatusText => ProviderStatusText("Network", NetworkSummary);
+
     public double CpuPercent
     {
         get => _cpuPercent;
@@ -423,6 +462,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             var temperatureExceeded = !double.IsNaN(Temperature)
                 && !double.IsInfinity(Temperature)
                 && Temperature >= _settings.TemperatureWarningCelsius;
+            if (_snapshot.ProviderHealth.Any(provider => !provider.IsHealthy))
+            {
+                return "Sınırlı veri";
+            }
+
             if (CpuPercent >= _settings.CpuWarningPercent
                 || MemoryPercent >= _settings.MemoryWarningPercent
                 || DiskPercent >= _settings.DiskWarningPercent
@@ -625,7 +669,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             OnPropertyChanged(nameof(DarkMode));
             ThemeManager.Apply(_settings.DarkMode);
             ApplyTimerInterval();
+            ConfigureMonitor();
             await LoadAlertHistoryAsync();
+            await InitializeTelemetryRepositoryAsync();
 
             await RefreshAsync();
             if (!_disposed)
@@ -658,6 +704,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
             _snapshot = snapshot;
             ApplySnapshot(snapshot);
+            await MaybePersistTelemetryAsync(snapshot);
 
             ConnectionStatus = snapshot.Warnings.Count == 0
                 ? "Çevrimiçi · Windows WMI"
@@ -679,10 +726,6 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         finally
         {
             Interlocked.Exchange(ref _refreshInProgress, 0);
-            if (!_disposed)
-            {
-                LastUpdated = DateTime.Now;
-            }
         }
     }
 
@@ -698,11 +741,18 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _timer.Tick -= OnTimerTick;
         _cts.Cancel();
         _cts.Dispose();
+        _telemetryRepository.Dispose();
     }
 
     private void ApplySnapshot(SystemSnapshot snapshot)
     {
         SystemInfo = snapshot.SystemInfo;
+        ProviderHealth.Clear();
+        foreach (var provider in snapshot.ProviderHealth)
+        {
+            ProviderHealth.Add(provider);
+        }
+
         OnPropertyChanged(nameof(ComputerNameText));
         OnPropertyChanged(nameof(OperatingSystemText));
         OnPropertyChanged(nameof(DeviceText));
@@ -800,10 +850,22 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         NotifySelectedProcessDetails();
         RefreshDashboardCollections(snapshot);
 
-        AddHistory(CpuHistory, CpuPercent);
-        AddHistory(MemoryHistory, MemoryPercent);
-        AddHistory(NetworkReceiveHistory, receivedBytesPerSecond, false);
-        AddHistory(NetworkSendHistory, sentBytesPerSecond, false);
+        if (IsProviderHealthy("CPU"))
+        {
+            AddHistory(CpuHistory, CpuPercent);
+        }
+
+        if (IsProviderHealthy("Memory"))
+        {
+            AddHistory(MemoryHistory, MemoryPercent);
+        }
+
+        if (IsProviderHealthy("Network"))
+        {
+            AddHistory(NetworkReceiveHistory, receivedBytesPerSecond, false);
+            AddHistory(NetworkSendHistory, sentBytesPerSecond, false);
+        }
+
         NetworkChartMaximum = CalculateNetworkChartMaximum(NetworkReceiveHistory.Concat(NetworkSendHistory));
         LastUpdated = snapshot.Timestamp;
 
@@ -829,6 +891,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         OnPropertyChanged(nameof(UnknownConnectionCount));
         OnPropertyChanged(nameof(SystemHealthText));
         OnPropertyChanged(nameof(SystemHealthSummary));
+        OnPropertyChanged(nameof(TelemetryHealthSummary));
+        OnPropertyChanged(nameof(CpuDataStatusText));
+        OnPropertyChanged(nameof(MemoryDataStatusText));
+        OnPropertyChanged(nameof(DiskDataStatusText));
+        OnPropertyChanged(nameof(NetworkDataStatusText));
     }
 
     private void NotifySelectedProcessDetails()
@@ -1013,31 +1080,137 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             .ToList();
     }
 
-    private void CheckThresholds(SystemSnapshot snapshot)
+    private string ProviderStatusText(string providerName, string fallback)
     {
-        EvaluateThreshold(
-            "cpu",
-            snapshot.Cpu.LoadPercent >= _settings.CpuWarningPercent,
-            $"CPU kullanımı %{snapshot.Cpu.LoadPercent:0.0}; eşik %{_settings.CpuWarningPercent:0.0}.");
-        EvaluateThreshold(
-            "memory",
-            snapshot.Memory.UsedPercent >= _settings.MemoryWarningPercent,
-            $"RAM kullanımı %{snapshot.Memory.UsedPercent:0.0}; eşik %{_settings.MemoryWarningPercent:0.0}.");
-
-        foreach (var disk in snapshot.Disks)
+        var provider = _snapshot?.ProviderHealth.FirstOrDefault(candidate =>
+            string.Equals(candidate.Name, providerName, StringComparison.OrdinalIgnoreCase));
+        if (provider is null || provider.IsHealthy)
         {
-            EvaluateThreshold(
-                $"disk:{disk.DeviceId}",
-                disk.UsedPercent >= _settings.DiskWarningPercent,
-                $"{disk.DisplayName} doluluk oranı %{disk.UsedPercent:0.0}; eşik %{_settings.DiskWarningPercent:0.0}.");
+            return fallback;
         }
 
-        foreach (var sensor in snapshot.Sensors.Where(sensor => sensor.IsAvailable))
+        return $"{fallback} · {providerName}: {provider.LastError}";
+    }
+
+    private bool IsProviderHealthy(string providerName)
+    {
+        var provider = _snapshot?.ProviderHealth.FirstOrDefault(candidate =>
+            string.Equals(candidate.Name, providerName, StringComparison.OrdinalIgnoreCase));
+        return provider is null || provider.IsHealthy;
+    }
+
+    private void ConfigureMonitor()
+    {
+        if (_monitor is not WmiSystemMonitor wmiMonitor)
+        {
+            return;
+        }
+
+        wmiMonitor.Configure(new TelemetryProviderOptions
+        {
+            Timeout = TimeSpan.FromMilliseconds(_settings.ProviderTimeoutMilliseconds),
+            RetryCount = _settings.ProviderRetryCount
+        });
+    }
+
+    private async Task InitializeTelemetryRepositoryAsync()
+    {
+        try
+        {
+            await _telemetryRepository.InitializeAsync(_cts.Token);
+            await _telemetryRepository.PruneAsync(
+                TimeSpan.FromDays(_settings.TelemetryRetentionDays),
+                _cts.Token);
+            _lastTelemetryPruneAttempt = DateTime.UtcNow;
+            TelemetryStorageStatus = "SQLite kalıcı telemetri aktif";
+        }
+        catch (OperationCanceledException) when (_cts.IsCancellationRequested)
+        {
+            // Normal application shutdown.
+        }
+        catch (Exception ex)
+        {
+            // Storage is optional for monitoring and must never prevent startup.
+            TelemetryStorageStatus = $"Kalıcı telemetri kullanılamıyor: {ex.Message}";
+        }
+    }
+
+    private async Task MaybePersistTelemetryAsync(SystemSnapshot snapshot)
+    {
+        if (_disposed)
+        {
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+        var storageInterval = TimeSpan.FromSeconds(_settings.TelemetryStorageIntervalSeconds);
+        if (now - _lastTelemetryStorageAttempt < storageInterval)
+        {
+            return;
+        }
+
+        _lastTelemetryStorageAttempt = now;
+        try
+        {
+            await _telemetryRepository.AppendAsync(snapshot, _cts.Token);
+            if (now - _lastTelemetryPruneAttempt >= TimeSpan.FromHours(1))
+            {
+                await _telemetryRepository.PruneAsync(
+                    TimeSpan.FromDays(_settings.TelemetryRetentionDays),
+                    _cts.Token);
+                _lastTelemetryPruneAttempt = now;
+            }
+
+            TelemetryStorageStatus = "SQLite kalıcı telemetri aktif";
+        }
+        catch (OperationCanceledException) when (_cts.IsCancellationRequested)
+        {
+            // Normal application shutdown.
+        }
+        catch (Exception ex)
+        {
+            TelemetryStorageStatus = $"Kalıcı telemetri yazılamadı: {ex.Message}";
+        }
+    }
+
+    private void CheckThresholds(SystemSnapshot snapshot)
+    {
+        if (IsProviderHealthy("CPU"))
         {
             EvaluateThreshold(
-                $"temperature:{sensor.Name}",
-                sensor.Value >= _settings.TemperatureWarningCelsius,
-                $"{sensor.Name} sıcaklığı {sensor.Value:0.0} °C; eşik {_settings.TemperatureWarningCelsius:0.0} °C.");
+                "cpu",
+                snapshot.Cpu.LoadPercent >= _settings.CpuWarningPercent,
+                $"CPU kullanımı %{snapshot.Cpu.LoadPercent:0.0}; eşik %{_settings.CpuWarningPercent:0.0}.");
+        }
+
+        if (IsProviderHealthy("Memory"))
+        {
+            EvaluateThreshold(
+                "memory",
+                snapshot.Memory.UsedPercent >= _settings.MemoryWarningPercent,
+                $"RAM kullanımı %{snapshot.Memory.UsedPercent:0.0}; eşik %{_settings.MemoryWarningPercent:0.0}.");
+        }
+
+        if (IsProviderHealthy("Disk"))
+        {
+            foreach (var disk in snapshot.Disks)
+            {
+                EvaluateThreshold(
+                    $"disk:{disk.DeviceId}",
+                    disk.UsedPercent >= _settings.DiskWarningPercent,
+                    $"{disk.DisplayName} doluluk oranı %{disk.UsedPercent:0.0}; eşik %{_settings.DiskWarningPercent:0.0}.");
+            }
+        }
+
+        if (IsProviderHealthy("Temperature"))
+        {
+            foreach (var sensor in snapshot.Sensors.Where(sensor => sensor.IsAvailable))
+            {
+                EvaluateThreshold(
+                    $"temperature:{sensor.Name}",
+                    sensor.Value >= _settings.TemperatureWarningCelsius,
+                    $"{sensor.Name} sıcaklığı {sensor.Value:0.0} °C; eşik {_settings.TemperatureWarningCelsius:0.0} °C.");
+            }
         }
     }
 
@@ -1216,6 +1389,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             _settings.Normalize();
             await _settingsService.SaveAsync(_settings);
             ApplyTimerInterval();
+            ConfigureMonitor();
             ThemeManager.Apply(_settings.DarkMode);
             OnPropertyChanged(nameof(Settings));
             OnPropertyChanged(nameof(DarkMode));
