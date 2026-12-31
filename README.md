@@ -2,7 +2,7 @@
 
 Windows için gerçek zamanlı sistem izleme ve yerel sistem tanılaması paneli. CPU ve mantıksal çekirdekler, RAM, disk, ağ adaptörleri, TCP/UDP bağlantıları, dinleme portları, süreçler ve kullanılabiliyorsa donanım sıcaklıklarını tek bir profesyonel WPF arayüzünde toplar.
 
-> **Phase 1 notu:** Provider ayrımı, ölçüm güvenilirliği, SQLite telemetri deposu ve Windows GitHub Actions CI altyapısı eklendi. Yerel derleme veya çalıştırma yapılmadı; derleme/test sonuçları GitHub Actions workflow’undan takip edilir.
+> **Phase 1 doğrulaması:** Provider ayrımı, ölçüm güvenilirliği, SQLite telemetri deposu ve kurtarma altyapısı eklendi. GitHub Actions Windows 2022 runner’da Release build, 8 MSTest testi, publish ve WPF startup smoke testi başarıyla tamamlandı. Geliştirici makinesinde etkileşimli kullanım testi henüz yapılmadı.
 
 ## Özellikler
 
@@ -25,7 +25,7 @@ Windows için gerçek zamanlı sistem izleme ve yerel sistem tanılaması paneli
 - **Eşik uyarıları:** CPU, RAM, disk ve sıcaklık eşikleri; aynı durum için tekrar eden uyarı gürültüsünü önleyen aktif eşik takibi.
 - **Güvenlik olayları:** İlk geçerli ağ örneği baz alınarak yeni dinleme portları ve isteğe bağlı olarak bilinmeyen süreç bağlantıları için tek seferlik uyarılar; sağlayıcı hatasında boş liste uyarıya dönüştürülmez.
 - **Kalıcı ve filtrelenebilir uyarı geçmişi:** JSON Lines dosyasında en fazla 500 kayıt; uygulama yeniden açıldığında geçmiş yüklenir. Mesaj/tarih araması ve hata/uyarı/bilgi şiddet filtresi, filtreli CSV dışa aktarma ve ayrı “geçmişi temizle” işlemi desteklenir.
-- **Kalıcı telemetri deposu:** SQLite `telemetry.db`; sistem, CPU, RAM, disk, ağ ve süreç örnekleri transaction içinde batch olarak yazılır. Saklama süresi, eski kayıt temizliği ve `PRAGMA integrity_check` desteklenir.
+- **Kalıcı telemetri deposu:** SQLite `telemetry.db`; sistem, CPU, RAM, disk, ağ ve süreç örnekleri transaction içinde batch olarak yazılır. Tarihe göre recent-sample sorgusu, saklama süresi, eski kayıt temizliği, `PRAGMA integrity_check` ve bozuk veritabanı için backup’lı recovery desteklenir.
 - **CSV dışa aktarma:** Sistem, çekirdek, disk, ağ, süreç ve sensör kayıtlarını kapsayan genişletilmiş rapor; ayrı filtreli bağlantı/port CSV’si, detaylı filtreli süreç CSV’si ve filtreli uyarı geçmişi CSV’si. UTF-8 ve Excel uyumlu noktalı virgül ayracı.
 - **Kalıcı ayarlar:** Örnekleme aralığı, grafik geçmişi uzunluğu, süreç liste limiti, uyarı eşikleri, güvenlik olayları anahtarları, SQLite yazma/saklama ayarları, provider timeout/retry ve tema.
 - **Koyu/aydınlık tema:** Tüm yüzeyler dinamik kaynaklarla güncellenir.
@@ -64,6 +64,7 @@ src/StatMonitor/
 ├── Services/
 │   ├── WmiSystemMonitor.cs                # Provider orchestrator, timeout/retry ve sağlık takibi
 │   ├── ProviderHealthTracker.cs           # Provider bazlı sağlık durumu
+│   ├── TelemetryProviderExecutor.cs       # Timeout, cancellation, retry ve fallback yürütmesi
 │   ├── SqliteTelemetryRepository.cs       # Batch SQLite yazma, retention ve integrity kontrolü
 │   ├── SettingsService.cs                 # JSON ayar kalıcılığı
 │   ├── AlertHistoryService.cs             # Kalıcı JSONL uyarı geçmişi
@@ -100,7 +101,7 @@ Bu proje Windows hedeflidir. Windows 10/11 ve .NET 8 Desktop Runtime gerekir; ge
 `.github/workflows/ci.yml`, Windows runner üzerinde şu adımları çalıştırır:
 
 ```text
-restore -> Release build -> MSTest -> publish -> artifact
+restore -> Release build -> MSTest (8 test) -> publish -> artifact -> WPF startup smoke test
 ```
 
 Visual Studio 2022’de `StatMonitor.sln` dosyasını açabilirsiniz. Komut satırından ise:
@@ -112,7 +113,7 @@ dotnet test tests/StatMonitor.Tests/StatMonitor.Tests.csproj -c Release
 dotnet run --project src/StatMonitor/StatMonitor.csproj
 ```
 
-Yukarıdaki komutlar kullanım talimatıdır; bu çalışma sırasında yerel olarak çalıştırılmamıştır.
+Yukarıdaki komutlar kullanım talimatıdır; bu çalışma sırasında yerel olarak çalıştırılmamıştır. CI workflow’u Restore, Release build, Tests, Publish, Upload publish artifact ve WPF startup smoke test adımlarını başarıyla tamamlamıştır.
 
 ## Ayarlar
 

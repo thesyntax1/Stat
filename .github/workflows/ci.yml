@@ -2,7 +2,6 @@ name: CI
 
 permissions:
   contents: read
-  issues: write
 
 on:
   push:
@@ -47,31 +46,19 @@ jobs:
         shell: pwsh
         run: |
           $ErrorActionPreference = 'Stop'
+          $dll = Join-Path $PWD "artifacts/publish/StatMonitor.dll"
+          $stdout = Join-Path $PWD "smoke-app.out"
+          $stderr = Join-Path $PWD "smoke-app.err"
+          if (-not (Test-Path $dll)) { throw "StatMonitor.dll was not published." }
+          $process = Start-Process -FilePath "dotnet" -ArgumentList $dll -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
           try {
-            $dll = Join-Path $PWD "artifacts/publish/StatMonitor.dll"
-            $stdout = Join-Path $PWD "smoke-app.out"
-            $stderr = Join-Path $PWD "smoke-app.err"
-            if (-not (Test-Path $dll)) { throw "StatMonitor.dll was not published." }
-            $process = Start-Process -FilePath "dotnet" -ArgumentList $dll -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
-            try {
-              Start-Sleep -Seconds 8
-              if ($process.HasExited) {
-                $details = if (Test-Path $stderr) { Get-Content $stderr -Raw } else { "" }
-                throw "StatMonitor exited during startup with code $($process.ExitCode): $details"
-              }
-              Write-Output "StatMonitor WPF startup smoke test passed."
-            } finally {
-              if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
-              $process.Dispose()
+            Start-Sleep -Seconds 8
+            if ($process.HasExited) {
+              $details = if (Test-Path $stderr) { Get-Content $stderr -Raw } else { "" }
+              throw "StatMonitor exited during startup with code $($process.ExitCode): $details"
             }
-          } catch {
-            $_ | Out-String | Tee-Object -FilePath smoke.log
-            exit 1
+            Write-Output "StatMonitor WPF startup smoke test passed."
+          } finally {
+            if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
+            $process.Dispose()
           }
-
-      - name: Report smoke errors
-        if: failure()
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: gh issue create --repo ${{ github.repository }} --title "CI smoke debug ${{ github.run_id }}" --body-file smoke.log
