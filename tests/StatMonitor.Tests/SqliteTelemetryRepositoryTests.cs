@@ -30,6 +30,12 @@ public sealed class SqliteTelemetryRepositoryTests
             await repository.AppendAsync(CreateSnapshot(DateTime.UtcNow));
             Assert.AreEqual(1, await repository.GetSampleCountAsync());
             Assert.IsTrue(await repository.CheckIntegrityAsync());
+
+            var recent = await repository.LoadRecentAsync(DateTime.UtcNow.AddDays(-1), 10);
+            Assert.AreEqual(1, recent.Count);
+            Assert.AreEqual(25, recent[0].CpuPercent);
+            Assert.AreEqual(1, recent[0].ProcessCount);
+            Assert.IsTrue(recent[0].IsComplete);
         }
         finally
         {

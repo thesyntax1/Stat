@@ -297,6 +297,58 @@ public sealed class SqliteTelemetryRepository : ITelemetryRepository
         }, cancellationToken).ConfigureAwait(false);
     }
 
+    public async Task<IReadOnlyList<TelemetrySampleSummary>> LoadRecentAsync(
+        DateTime since,
+        int limit = 500,
+        CancellationToken cancellationToken = default)
+    {
+        if (limit <= 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(limit));
+        }
+
+        await InitializeAsync(cancellationToken).ConfigureAwait(false);
+        var sinceText = TimestampText(since);
+
+        return await ExecuteLockedAsync(connection =>
+        {
+            using var command = connection.CreateCommand();
+            command.CommandText = """
+                SELECT sample_timestamp, computer_name, cpu_percent, memory_used_bytes,
+                       memory_total_bytes, process_count, connection_count, warnings, is_complete
+                FROM system_samples
+                WHERE sample_timestamp >= $since
+                ORDER BY sample_timestamp DESC
+                LIMIT $limit;
+                """;
+            AddParameter(command, "$since", sinceText);
+            AddParameter(command, "$limit", limit);
+
+            var samples = new List<TelemetrySampleSummary>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read())
+            {
+                var timestamp = DateTimeOffset.Parse(
+                    reader.GetString(0),
+                    CultureInfo.InvariantCulture).UtcDateTime;
+                var warnings = JsonSerializer.Deserialize<List<string>>(reader.GetString(7))
+                    ?? new List<string>();
+                samples.Add(new TelemetrySampleSummary(
+                    timestamp,
+                    reader.GetString(1),
+                    Convert.ToDouble(reader.GetValue(2), CultureInfo.InvariantCulture),
+                    Convert.ToInt64(reader.GetValue(3), CultureInfo.InvariantCulture),
+                    Convert.ToInt64(reader.GetValue(4), CultureInfo.InvariantCulture),
+                    Convert.ToInt32(reader.GetValue(5), CultureInfo.InvariantCulture),
+                    Convert.ToInt32(reader.GetValue(6), CultureInfo.InvariantCulture),
+                    warnings,
+                    Convert.ToInt32(reader.GetValue(8), CultureInfo.InvariantCulture) != 0));
+            }
+
+            return samples;
+        }, cancellationToken).ConfigureAwait(false);
+    }
+
     public async Task<int> GetSampleCountAsync(CancellationToken cancellationToken = default)
     {
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
