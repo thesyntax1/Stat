@@ -1,0 +1,134 @@
+<Window x:Class="StatMonitor.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:StatMonitor.Views"
+        Title="StatMonitor · Sistem İzleme"
+        Width="1440"
+        Height="900"
+        MinWidth="1100"
+        MinHeight="700"
+        WindowStartupLocation="CenterScreen"
+        Background="{DynamicResource AppBackground}">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="220" />
+            <ColumnDefinition Width="*" />
+        </Grid.ColumnDefinitions>
+
+        <Border Grid.Column="0"
+                Background="{DynamicResource SidebarBackground}"
+                BorderBrush="{DynamicResource BorderBrush}"
+                BorderThickness="0,0,1,0">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+
+                <StackPanel Grid.Row="0" Margin="24,28,24,20">
+                    <Border Width="42" Height="42" CornerRadius="12"
+                            Background="{DynamicResource AccentBrush}"
+                            HorizontalAlignment="Left">
+                        <TextBlock Text="S" Foreground="#FFFFFF" FontSize="22" FontWeight="Bold"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
+                    </Border>
+                    <TextBlock Text="StatMonitor" Margin="0,14,0,0"
+                               FontSize="21" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextPrimary}" />
+                    <TextBlock Text="SYSTEM TELEMETRY" Margin="0,4,0,0"
+                               Style="{StaticResource CaptionStyle}" />
+                </StackPanel>
+
+                <StackPanel Grid.Row="1" Margin="14,0">
+                    <Button Content="Genel Bakış" Style="{StaticResource NavButtonStyle}"
+                            Command="{Binding NavigateCommand}" CommandParameter="Dashboard" />
+                    <Button Content="Süreçler" Style="{StaticResource NavButtonStyle}"
+                            Command="{Binding NavigateCommand}" CommandParameter="Processes" />
+                    <Button Content="Ağ" Style="{StaticResource NavButtonStyle}"
+                            Command="{Binding NavigateCommand}" CommandParameter="Network" />
+                    <Button Content="Bağlantılar" Style="{StaticResource NavButtonStyle}"
+                            Command="{Binding NavigateCommand}" CommandParameter="Connections" />
+                    <Button Content="Sensörler" Style="{StaticResource NavButtonStyle}"
+                            Command="{Binding NavigateCommand}" CommandParameter="Sensors" />
+                    <Button Content="Uyarılar" Style="{StaticResource NavButtonStyle}"
+                            Command="{Binding NavigateCommand}" CommandParameter="Alerts" />
+                    <Button Content="Ayarlar" Style="{StaticResource NavButtonStyle}"
+                            Command="{Binding NavigateCommand}" CommandParameter="Settings" />
+                </StackPanel>
+
+                <Border Grid.Row="2" Style="{StaticResource CardStyle}" Margin="14,14,14,20" Padding="16">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <Ellipse Width="8" Height="8" Fill="{DynamicResource SuccessBrush}"
+                                     VerticalAlignment="Center" />
+                            <TextBlock Text="Sistem durumu" Margin="8,0,0,0"
+                                       FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+                        </StackPanel>
+                        <TextBlock Text="{Binding ConnectionStatus}" Margin="0,10,0,0"
+                                   Style="{StaticResource CaptionStyle}" />
+                        <TextBlock Text="{Binding LastUpdated, StringFormat={}{0:HH:mm:ss}}" Margin="0,6,0,0"
+                                   Style="{StaticResource CaptionStyle}" />
+                    </StackPanel>
+                </Border>
+            </Grid>
+        </Border>
+
+        <Grid Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0"
+                    Background="{DynamicResource PanelBackground}"
+                    BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="0,0,0,1"
+                    Padding="28,20">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel Grid.Column="0">
+                        <TextBlock Text="{Binding PageTitle}" FontSize="26" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource TextPrimary}" />
+                        <TextBlock Text="{Binding PageSubtitle}" Margin="0,5,0,0"
+                                   Style="{StaticResource CaptionStyle}" />
+                    </StackPanel>
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                        <CheckBox Content="Koyu tema" IsChecked="{Binding DarkMode}"
+                                  Margin="0,0,16,0" VerticalAlignment="Center" />
+                        <Button Content="Yenile" Command="{Binding RefreshCommand}"
+                                Style="{StaticResource SubtleButtonStyle}" />
+                        <Button Content="CSV dışa aktar" Command="{Binding ExportSnapshotCommand}"
+                                Style="{StaticResource PrimaryButtonStyle}" Margin="8,0,0,0" />
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <Grid Grid.Row="1">
+                <views:DashboardView Visibility="{Binding IsDashboardVisible, Converter={StaticResource BoolToVisibility}}" />
+                <views:ProcessesView Visibility="{Binding IsProcessesVisible, Converter={StaticResource BoolToVisibility}}" />
+                <views:NetworkView Visibility="{Binding IsNetworkVisible, Converter={StaticResource BoolToVisibility}}" />
+                <views:ConnectionsView Visibility="{Binding IsConnectionsVisible, Converter={StaticResource BoolToVisibility}}" />
+                <views:SensorsView Visibility="{Binding IsSensorsVisible, Converter={StaticResource BoolToVisibility}}" />
+                <views:AlertsView Visibility="{Binding IsAlertsVisible, Converter={StaticResource BoolToVisibility}}" />
+                <views:SettingsView Visibility="{Binding IsSettingsVisible, Converter={StaticResource BoolToVisibility}}" />
+            </Grid>
+
+            <Border Grid.Row="2"
+                    Background="{DynamicResource PanelBackground}"
+                    BorderBrush="{DynamicResource BorderBrush}"
+                    BorderThickness="0,1,0,0"
+                    Padding="28,10">
+                <Grid>
+                    <TextBlock Text="{Binding StatusMessage}" Style="{StaticResource CaptionStyle}" />
+                    <TextBlock Text="F5 yenile · Ctrl+1–7 gezinme" HorizontalAlignment="Right"
+                               Style="{StaticResource CaptionStyle}" />
+                </Grid>
+            </Border>
+        </Grid>
+    </Grid>
+</Window>

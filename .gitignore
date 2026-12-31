@@ -1,0 +1,15 @@
+# Visual Studio / .NET build output
+.vs/
+.vscode/
+bin/
+obj/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+TestResults/
+
+# Local settings and logs must never be committed
+settings.json
+alert-history.jsonl
+*.log

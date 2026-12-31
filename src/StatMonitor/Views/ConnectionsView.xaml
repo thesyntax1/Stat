@@ -1,0 +1,164 @@
+<UserControl x:Class="StatMonitor.Views.ConnectionsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="28,24,28,28">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Style="{StaticResource CardStyle}" MinHeight="132">
+                <StackPanel>
+                    <TextBlock Text="TOPLAM KAYIT" Style="{StaticResource CaptionStyle}" />
+                    <TextBlock Text="{Binding ConnectionCount, StringFormat={}{0} bağlantı/port}" Style="{StaticResource MetricValueStyle}" Margin="0,12,0,0" />
+                    <TextBlock Text="TCP ve UDP uç noktalarının toplamı" Margin="0,10,0,0" Style="{StaticResource CaptionStyle}" />
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="2" Style="{StaticResource CardStyle}" MinHeight="132">
+                <StackPanel>
+                    <TextBlock Text="DİNLEME PORTLARI" Style="{StaticResource CaptionStyle}" />
+                    <TextBlock Text="{Binding ListeningPortCount, StringFormat={}{0} port}" Style="{StaticResource MetricValueStyle}" Margin="0,12,0,0" />
+                    <TextBlock Text="TCP LISTENING ve UDP uç noktaları" Margin="0,10,0,0" Style="{StaticResource CaptionStyle}" />
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="4" Style="{StaticResource CardStyle}" MinHeight="132">
+                <StackPanel>
+                    <TextBlock Text="AKTİF BAĞLANTILAR" Style="{StaticResource CaptionStyle}" />
+                    <TextBlock Text="{Binding EstablishedConnectionCount, StringFormat={}{0} bağlantı}" Style="{StaticResource MetricValueStyle}" Margin="0,12,0,0" />
+                    <TextBlock Text="ESTABLISHED durumunda TCP bağlantıları" Margin="0,10,0,0" Style="{StaticResource CaptionStyle}" />
+                </StackPanel>
+            </Border>
+            <Border Grid.Column="6" Style="{StaticResource CardStyle}" MinHeight="132">
+                <StackPanel>
+                    <TextBlock Text="UDP UÇ NOKTALARI" Style="{StaticResource CaptionStyle}" />
+                    <TextBlock Text="{Binding UdpEndpointCount, StringFormat={}{0} uç nokta}" Style="{StaticResource MetricValueStyle}" Margin="0,12,0,0" />
+                    <TextBlock Text="UDP dinleme ve eşleştirme kayıtları" Margin="0,10,0,0" Style="{StaticResource CaptionStyle}" />
+                </StackPanel>
+            </Border>
+        </Grid>
+
+        <Grid Grid.Row="1" Margin="0,18,0,0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0">
+                <TextBox Text="{Binding ConnectionFilter, UpdateSourceTrigger=PropertyChanged}"
+                         Width="300" HorizontalAlignment="Left"
+                         ToolTip="IP, port, durum, süreç adı veya PID ile filtreleyin" />
+                <TextBlock Text="IP, port, durum, süreç adı veya PID ile filtreleyin"
+                           Margin="0,6,0,0" Style="{StaticResource CaptionStyle}" />
+                <TextBlock Text="{Binding ConnectionProcessFilterText}" Margin="0,6,0,0"
+                           Style="{StaticResource CaptionStyle}" FontWeight="SemiBold"
+                           Visibility="{Binding HasConnectionProcessFilter, Converter={StaticResource BoolToVisibility}}" />
+            </StackPanel>
+            <ComboBox Grid.Column="1" Width="120" Margin="12,0,0,0"
+                      SelectedValuePath="Tag" SelectedValue="{Binding ConnectionProtocolFilter, Mode=TwoWay}"
+                      VerticalContentAlignment="Center" ToolTip="Protokol filtresi">
+                <ComboBoxItem Content="Tümü" Tag="All" />
+                <ComboBoxItem Content="TCP" Tag="TCP" />
+                <ComboBoxItem Content="UDP" Tag="UDP" />
+            </ComboBox>
+            <ComboBox Grid.Column="2" Width="160" Margin="12,0,0,0"
+                      SelectedValuePath="Tag" SelectedValue="{Binding ConnectionKindFilter, Mode=TwoWay}"
+                      VerticalContentAlignment="Center" ToolTip="Bağlantı türü filtresi">
+                <ComboBoxItem Content="Bağlantı türü" Tag="All" />
+                <ComboBoxItem Content="Dinleme portları" Tag="Listeners" />
+                <ComboBoxItem Content="Aktif bağlantılar" Tag="Connections" />
+            </ComboBox>
+            <StackPanel Grid.Column="3" Orientation="Horizontal" VerticalAlignment="Top">
+                <Button Content="Filtreli CSV" Command="{Binding ExportConnectionsCommand}"
+                        Style="{StaticResource SubtleButtonStyle}" Margin="0" />
+                <Button Content="Temizle" Command="{Binding ClearConnectionFiltersCommand}"
+                        Style="{StaticResource SubtleButtonStyle}" Margin="8,0,0,0"
+                        ToolTip="Metin, protokol, tür, durum ve tam PID filtrelerini temizle" />
+            </StackPanel>
+            <StackPanel Grid.Row="1" Grid.Column="0" Orientation="Horizontal" Margin="0,8,0,0">
+                <TextBlock Text="Durum filtresi" VerticalAlignment="Center" Style="{StaticResource CaptionStyle}" />
+                <ComboBox Width="180" Margin="8,0,0,0"
+                          SelectedValuePath="Tag" SelectedValue="{Binding ConnectionStateFilter, Mode=TwoWay}"
+                          VerticalContentAlignment="Center" ToolTip="Socket durumuna göre filtrele">
+                    <ComboBoxItem Content="Tümü" Tag="All" />
+                    <ComboBoxItem Content="ESTABLISHED" Tag="ESTABLISHED" />
+                    <ComboBoxItem Content="LISTENING" Tag="LISTENING" />
+                    <ComboBoxItem Content="TIME_WAIT" Tag="TIME_WAIT" />
+                    <ComboBoxItem Content="CLOSE_WAIT" Tag="CLOSE_WAIT" />
+                    <ComboBoxItem Content="CLOSE" Tag="CLOSE" />
+                    <ComboBoxItem Content="CONNECTED" Tag="CONNECTED" />
+                    <ComboBoxItem Content="FIN_WAIT_1" Tag="FIN_WAIT_1" />
+                    <ComboBoxItem Content="FIN_WAIT_2" Tag="FIN_WAIT_2" />
+                    <ComboBoxItem Content="LAST_ACK" Tag="LAST_ACK" />
+                    <ComboBoxItem Content="UNKNOWN" Tag="UNKNOWN" />
+                </ComboBox>
+            </StackPanel>
+        </Grid>
+
+        <TabControl Grid.Row="2" Margin="0,18,0,0"
+                    Background="{DynamicResource PanelBackground}"
+                    BorderBrush="{DynamicResource BorderBrush}">
+            <TabItem Header="Bağlantı kayıtları">
+                <Border Style="{StaticResource CardStyle}" Padding="0" Margin="8">
+                    <DataGrid ItemsSource="{Binding FilteredConnections}" HeadersVisibility="Column"
+                              SelectionMode="Single">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Protokol" Binding="{Binding Protocol}" SortMemberPath="Protocol" Width="80" />
+                            <DataGridTextColumn Header="Yerel adres" Binding="{Binding LocalEndpoint}" SortMemberPath="LocalEndpoint" Width="220" />
+                            <DataGridTextColumn Header="Uzak adres" Binding="{Binding RemoteEndpoint}" SortMemberPath="RemoteEndpoint" Width="240" />
+                            <DataGridTextColumn Header="Durum" Binding="{Binding State}" SortMemberPath="State" Width="130" />
+                            <DataGridTextColumn Header="Tür" Binding="{Binding KindText}" SortMemberPath="KindText" Width="140" />
+                            <DataGridTextColumn Header="Süreç" Binding="{Binding ProcessName}" SortMemberPath="ProcessName" Width="190" />
+                            <DataGridTextColumn Header="PID" Binding="{Binding ProcessId}" SortMemberPath="ProcessId" Width="80" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Border>
+            </TabItem>
+            <TabItem Header="Uzak hedefler">
+                <Grid Margin="8">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <TextBlock Text="{Binding RemoteEndpointCount, StringFormat={}{0} uzak hedef · kayıt sayısına göre sıralı}"
+                               Margin="12,4,12,10" Style="{StaticResource CaptionStyle}" />
+                    <Border Grid.Row="1" Style="{StaticResource CardStyle}" Padding="0">
+                        <DataGrid ItemsSource="{Binding RemoteEndpoints}" HeadersVisibility="Column"
+                                  SelectionMode="Single">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="Protokol" Binding="{Binding Protocol}" SortMemberPath="Protocol" Width="80" />
+                                <DataGridTextColumn Header="Uzak hedef" Binding="{Binding RemoteEndpoint}" SortMemberPath="RemoteEndpoint" Width="2*" />
+                                <DataGridTextColumn Header="Kayıt" Binding="{Binding ConnectionCount}" SortMemberPath="ConnectionCount" Width="80" />
+                                <DataGridTextColumn Header="Süreç sayısı" Binding="{Binding ProcessCount}" SortMemberPath="ProcessCount" Width="110" />
+                                <DataGridTextColumn Header="Süreçler (ilk 3)" Binding="{Binding ProcessSummary}" SortMemberPath="ProcessSummary" Width="2*" />
+                                <DataGridTextColumn Header="Durumlar (ilk 4)" Binding="{Binding StateSummary}" SortMemberPath="StateSummary" Width="*" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                    </Border>
+                </Grid>
+            </TabItem>
+        </TabControl>
+
+        <Border Grid.Row="3" Style="{StaticResource CardStyle}" Margin="0,16,0,0" Padding="14">
+            <TextBlock Style="{StaticResource CaptionStyle}"
+                       Text="Uzak adresler sayısal IP:port biçimindedir; DNS çözümü yapılmaz. Uzak hedefler sekmesi dinleme kayıtlarını dışarıda bırakır ve aktif kayıtları protokole göre gruplar. Yönetici izni olmadan bazı süreçlerin PID bilgisi görünmeyebilir; bu kayıtlar “Bilinmeyen süreç” olarak listelenir. Yeni dinleme ve bilinmeyen süreç uyarıları Ayarlar sayfasından yönetilir." />
+        </Border>
+    </Grid>
+</UserControl>

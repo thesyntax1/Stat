@@ -1,0 +1,82 @@
+<UserControl x:Class="StatMonitor.Views.AlertsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid Margin="28,24,28,28">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0">
+                <TextBlock Text="{Binding AlertSummary}"
+                           FontSize="16" FontWeight="SemiBold" Foreground="{DynamicResource TextPrimary}" />
+                <TextBlock Text="Mesaj, tür veya tarihle filtreleyin · geçmiş kalıcı olarak saklanır."
+                           Margin="0,6,0,0" Style="{StaticResource CaptionStyle}" />
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+                <Button Content="Filtreli CSV" Command="{Binding ExportAlertsCommand}"
+                        Style="{StaticResource SubtleButtonStyle}" />
+                <Button Content="Geçmişi temizle" Command="{Binding ClearAlertsCommand}"
+                        Style="{StaticResource SubtleButtonStyle}"
+                        ToolTip="Filtreleri değil, tüm uyarı geçmişini ve kalıcı dosyayı siler" />
+            </StackPanel>
+        </Grid>
+
+        <Grid Grid.Row="1" Margin="0,14,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0">
+                <TextBox Text="{Binding AlertFilter, UpdateSourceTrigger=PropertyChanged}"
+                         Width="360" HorizontalAlignment="Left"
+                         ToolTip="Mesaj, tür veya tarih ile filtreleyin" />
+                <TextBlock Text="Örnek: yeni dinleme, Warning veya 30.12.2026"
+                           Margin="0,5,0,0" Style="{StaticResource CaptionStyle}" />
+            </StackPanel>
+            <ComboBox Grid.Column="1" Width="150" Margin="12,0,0,0"
+                      SelectedValuePath="Tag" SelectedValue="{Binding AlertSeverityFilter, Mode=TwoWay}"
+                      VerticalContentAlignment="Center" ToolTip="Uyarı şiddeti filtresi">
+                <ComboBoxItem Content="Tüm şiddetler" Tag="All" />
+                <ComboBoxItem Content="Hata" Tag="Error" />
+                <ComboBoxItem Content="Uyarı" Tag="Warning" />
+                <ComboBoxItem Content="Bilgi" Tag="Info" />
+            </ComboBox>
+            <Button Grid.Column="2" Content="Filtreleri temizle" Command="{Binding ClearAlertFiltersCommand}"
+                    Style="{StaticResource SubtleButtonStyle}" VerticalAlignment="Top" />
+        </Grid>
+
+        <Border Grid.Row="2" Style="{StaticResource CardStyle}" Padding="0" Margin="0,18,0,0">
+            <DataGrid ItemsSource="{Binding FilteredAlerts}" HeadersVisibility="Column">
+                <DataGrid.RowStyle>
+                    <Style TargetType="DataGridRow">
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding Severity}" Value="Error">
+                                <Setter Property="Background" Value="#26DC2626" />
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding Severity}" Value="Warning">
+                                <Setter Property="Background" Value="#26D97706" />
+                            </DataTrigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource AccentSoftBrush}" />
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </DataGrid.RowStyle>
+                <DataGrid.Columns>
+                    <DataGridTextColumn Header="Zaman" Width="190"
+                                        Binding="{Binding Timestamp, StringFormat={}{0:dd.MM.yyyy HH:mm:ss}}" />
+                    <DataGridTextColumn Header="Tür" Width="110" Binding="{Binding Severity}" />
+                    <DataGridTextColumn Header="Mesaj" Width="*" Binding="{Binding Message}" />
+                </DataGrid.Columns>
+            </DataGrid>
+        </Border>
+    </Grid>
+</UserControl>

@@ -1,0 +1,113 @@
+<UserControl x:Class="StatMonitor.Views.SettingsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+        <StackPanel Margin="28,24,28,28" MaxWidth="1000">
+            <Border Style="{StaticResource CardStyle}">
+                <StackPanel>
+                    <TextBlock Text="Örnekleme ve liste" Style="{StaticResource SectionTitleStyle}" />
+                    <TextBlock Text="Canlı verinin ne sıklıkla güncelleneceğini ve geçmişin boyutunu belirleyin."
+                               Margin="0,5,0,0" Style="{StaticResource CaptionStyle}" />
+
+                    <DockPanel Margin="0,18,0,0">
+                        <TextBlock Text="Örnekleme aralığı (saniye)" DockPanel.Dock="Left"
+                                   Foreground="{DynamicResource TextPrimary}" />
+                        <TextBox Text="{Binding Settings.SampleIntervalSeconds}" DockPanel.Dock="Right"
+                                 Width="110" HorizontalAlignment="Right" />
+                    </DockPanel>
+                    <DockPanel Margin="0,14,0,0">
+                        <TextBlock Text="Geçmiş grafik noktası" DockPanel.Dock="Left"
+                                   Foreground="{DynamicResource TextPrimary}" />
+                        <TextBox Text="{Binding Settings.MaxHistoryPoints}" DockPanel.Dock="Right"
+                                 Width="110" HorizontalAlignment="Right" />
+                    </DockPanel>
+                    <DockPanel Margin="0,14,0,0">
+                        <TextBlock Text="Süreç liste limiti (0 = tümü)" DockPanel.Dock="Left"
+                                   Foreground="{DynamicResource TextPrimary}" />
+                        <TextBox Text="{Binding Settings.MaxProcesses}" DockPanel.Dock="Right"
+                                 Width="110" HorizontalAlignment="Right" />
+                    </DockPanel>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardStyle}" Margin="0,20,0,0">
+                <StackPanel>
+                    <TextBlock Text="Uyarı eşikleri" Style="{StaticResource SectionTitleStyle}" />
+                    <TextBlock Text="Değer eşiğe ulaştığında uyarı geçmişine kayıt eklenir."
+                               Margin="0,5,0,0" Style="{StaticResource CaptionStyle}" />
+
+                    <Grid Margin="0,18,0,0">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="220" />
+                            <ColumnDefinition Width="64" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="CPU kullanımı (%)"
+                                   VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />
+                        <Slider Grid.Row="0" Grid.Column="1" Minimum="1" Maximum="100" TickFrequency="1"
+                                IsSnapToTickEnabled="True" Value="{Binding Settings.CpuWarningPercent}" />
+                        <TextBlock Grid.Row="0" Grid.Column="2" Text="{Binding Settings.CpuWarningPercent, StringFormat={}{0:0} %}"
+                                   HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />
+
+                        <TextBlock Grid.Row="1" Grid.Column="0" Text="RAM kullanımı (%)" Margin="0,16,0,0"
+                                   VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />
+                        <Slider Grid.Row="1" Grid.Column="1" Minimum="1" Maximum="100" TickFrequency="1"
+                                IsSnapToTickEnabled="True" Value="{Binding Settings.MemoryWarningPercent}" Margin="0,16,0,0" />
+                        <TextBlock Grid.Row="1" Grid.Column="2" Text="{Binding Settings.MemoryWarningPercent, StringFormat={}{0:0} %}" Margin="0,16,0,0"
+                                   HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />
+
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="Disk doluluk (%)" Margin="0,16,0,0"
+                                   VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />
+                        <Slider Grid.Row="2" Grid.Column="1" Minimum="1" Maximum="100" TickFrequency="1"
+                                IsSnapToTickEnabled="True" Value="{Binding Settings.DiskWarningPercent}" Margin="0,16,0,0" />
+                        <TextBlock Grid.Row="2" Grid.Column="2" Text="{Binding Settings.DiskWarningPercent, StringFormat={}{0:0} %}" Margin="0,16,0,0"
+                                   HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />
+
+                        <TextBlock Grid.Row="3" Grid.Column="0" Text="Sıcaklık (°C)" Margin="0,16,0,0"
+                                   VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />
+                        <Slider Grid.Row="3" Grid.Column="1" Minimum="40" Maximum="120" TickFrequency="1"
+                                IsSnapToTickEnabled="True" Value="{Binding Settings.TemperatureWarningCelsius}" Margin="0,16,0,0" />
+                        <TextBlock Grid.Row="3" Grid.Column="2" Text="{Binding Settings.TemperatureWarningCelsius, StringFormat={}{0:0} °C}" Margin="0,16,0,0"
+                                   HorizontalAlignment="Right" VerticalAlignment="Center" Foreground="{DynamicResource TextPrimary}" />
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardStyle}" Margin="0,20,0,0">
+                <StackPanel>
+                    <TextBlock Text="Güvenlik olayları" Style="{StaticResource SectionTitleStyle}" />
+                    <TextBlock Text="İlk geçerli ağ örneği baz alınır; sağlayıcı hatasında boş liste yerine uyarı üretilmez."
+                               Margin="0,5,0,0" Style="{StaticResource CaptionStyle}" />
+                    <CheckBox Content="Yeni dinleme portlarını uyar" IsChecked="{Binding Settings.AlertOnNewListener, Mode=TwoWay}"
+                              Margin="0,16,0,0" />
+                    <TextBlock Text="Yeni TCP/UDP dinleme uç noktası ve sahibi süreç için uyarı geçmişine kayıt ekler."
+                               Margin="0,5,0,18" Style="{StaticResource CaptionStyle}" />
+                    <CheckBox Content="Bilinmeyen süreç bağlantılarını uyar" IsChecked="{Binding Settings.AlertOnUnknownProcess, Mode=TwoWay}" />
+                    <TextBlock Text="Yönetici izni veya WMI kısıtları nedeniyle sahibi bilinmeyen bağlantılar için isteğe bağlı uyarı."
+                               Margin="0,5,0,0" Style="{StaticResource CaptionStyle}" />
+                </StackPanel>
+            </Border>
+
+            <Border Style="{StaticResource CardStyle}" Margin="0,20,0,0">
+                <StackPanel>
+                    <TextBlock Text="Görünüm ve kayıt" Style="{StaticResource SectionTitleStyle}" />
+                    <CheckBox Content="Koyu tema" IsChecked="{Binding DarkMode}" Margin="0,16,0,0" />
+                    <Button Content="Ayarları kaydet" Command="{Binding SaveSettingsCommand}"
+                            Style="{StaticResource PrimaryButtonStyle}" HorizontalAlignment="Left" Margin="0,20,0,0" />
+                    <TextBlock Text="Ayarlar %APPDATA%\\StatMonitor\\settings.json; uyarı geçmişi alert-history.jsonl konumunda saklanır."
+                               Margin="0,14,0,0" Style="{StaticResource CaptionStyle}" />
+                    <TextBlock Text="Değişikliklerin örnekleme aralığına yansıması için ayarları kaydedin."
+                               Margin="0,6,0,0" Style="{StaticResource CaptionStyle}" />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>
