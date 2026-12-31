@@ -91,14 +91,16 @@ public sealed class WmiSystemMonitor : ISystemMonitor
             var stopwatch = Stopwatch.StartNew();
             var attemptWarnings = new List<string>();
             Task? pendingTask = null;
+            using var attemptCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            attemptCts.CancelAfter(options.Timeout);
 
             try
             {
                 pendingTask = Task.Run(() =>
                 {
-                    cancellationToken.ThrowIfCancellationRequested();
-                    return provider.Read(cancellationToken, attemptWarnings);
-                }, cancellationToken);
+                    attemptCts.Token.ThrowIfCancellationRequested();
+                    return provider.Read(attemptCts.Token, attemptWarnings);
+                }, attemptCts.Token);
 
                 var value = await pendingTask.WaitAsync(options.Timeout, cancellationToken).ConfigureAwait(false);
                 foreach (var warning in attemptWarnings)
@@ -112,17 +114,23 @@ public sealed class WmiSystemMonitor : ISystemMonitor
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
+                attemptCts.Cancel();
                 throw;
             }
             catch (Exception ex)
             {
                 stopwatch.Stop();
+                attemptCts.Cancel();
                 if (pendingTask is not null && !pendingTask.IsCompleted)
                 {
                     ObserveFault(pendingTask);
                 }
 
-                if (attempt + 1 < attempts)
+                // Do not start a second WMI/netstat operation while the timed-out
+                // operation is still running. Immediate failures are retryable.
+                var canRetry = attempt + 1 < attempts
+                    && (pendingTask is null || pendingTask.IsCompleted);
+                if (canRetry)
                 {
                     if (options.RetryDelay > TimeSpan.Zero)
                     {

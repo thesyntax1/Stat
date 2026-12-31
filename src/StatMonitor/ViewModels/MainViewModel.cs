@@ -279,8 +279,23 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public DateTime LastUpdated
     {
         get => _lastUpdated;
-        private set => SetProperty(ref _lastUpdated, value);
+        private set
+        {
+            if (SetProperty(ref _lastUpdated, value))
+            {
+                OnPropertyChanged(nameof(LastUpdatedText));
+                OnPropertyChanged(nameof(LastUpdatedTimeText));
+            }
+        }
     }
+
+    public string LastUpdatedText => LastUpdated == DateTime.MinValue
+        ? "Henüz başarılı ölçüm yok"
+        : LastUpdated.ToString("dd.MM.yyyy HH:mm:ss", CultureInfo.InvariantCulture);
+
+    public string LastUpdatedTimeText => LastUpdated == DateTime.MinValue
+        ? "--:--:--"
+        : LastUpdated.ToString("HH:mm:ss", CultureInfo.InvariantCulture);
 
     public string TelemetryStorageStatus
     {
@@ -867,7 +882,21 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
 
         NetworkChartMaximum = CalculateNetworkChartMaximum(NetworkReceiveHistory.Concat(NetworkSendHistory));
-        LastUpdated = snapshot.Timestamp;
+        if (snapshot.ProviderHealth.Count == 0)
+        {
+            LastUpdated = snapshot.Timestamp;
+        }
+        else
+        {
+            var successfulTimestamps = snapshot.ProviderHealth
+                .Where(provider => provider.IsHealthy && provider.LastSuccessfulTimestamp is not null)
+                .Select(provider => provider.LastSuccessfulTimestamp!.Value)
+                .ToArray();
+            if (successfulTimestamps.Length > 0)
+            {
+                LastUpdated = successfulTimestamps.Max();
+            }
+        }
 
         CheckThresholds(snapshot);
         CheckNetworkEvents(snapshot);

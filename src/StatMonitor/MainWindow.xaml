@@ -67,7 +67,7 @@
                         </StackPanel>
                         <TextBlock Text="{Binding ConnectionStatus}" Margin="0,10,0,0"
                                    Style="{StaticResource CaptionStyle}" />
-                        <TextBlock Text="{Binding LastUpdated, StringFormat={}{0:HH:mm:ss}}" Margin="0,6,0,0"
+                        <TextBlock Text="{Binding LastUpdatedTimeText}" Margin="0,6,0,0"
                                    Style="{StaticResource CaptionStyle}" />
                     </StackPanel>
                 </Border>
