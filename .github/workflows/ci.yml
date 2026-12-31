@@ -41,3 +41,20 @@ jobs:
           name: statmonitor-windows-publish
           path: artifacts/publish
           if-no-files-found: error
+
+      - name: WPF startup smoke test
+        shell: pwsh
+        run: |
+          $exe = Join-Path $PWD "artifacts/publish/StatMonitor.exe"
+          if (-not (Test-Path $exe)) { throw "StatMonitor.exe was not published." }
+          $process = Start-Process -FilePath $exe -WindowStyle Hidden -PassThru
+          try {
+            Start-Sleep -Seconds 8
+            if ($process.HasExited) {
+              throw "StatMonitor exited during startup with code $($process.ExitCode)"
+            }
+            Write-Output "StatMonitor WPF startup smoke test passed."
+          } finally {
+            if (-not $process.HasExited) { Stop-Process -Id $process.Id -Force }
+            $process.Dispose()
+          }
