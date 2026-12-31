@@ -90,7 +90,7 @@ public sealed class WmiSystemMonitor : ISystemMonitor
         {
             var stopwatch = Stopwatch.StartNew();
             var attemptWarnings = new List<string>();
-            Task? pendingTask = null;
+            Task<T>? pendingTask = null;
             using var attemptCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             attemptCts.CancelAfter(options.Timeout);
 
