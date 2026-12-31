@@ -48,13 +48,16 @@ jobs:
         run: |
           $ErrorActionPreference = 'Stop'
           try {
-            $exe = Join-Path $PWD "artifacts/publish/StatMonitor.exe"
-            if (-not (Test-Path $exe)) { throw "StatMonitor.exe was not published." }
-            $process = Start-Process -FilePath $exe -WindowStyle Hidden -PassThru
+            $dll = Join-Path $PWD "artifacts/publish/StatMonitor.dll"
+            $stdout = Join-Path $PWD "smoke-app.out"
+            $stderr = Join-Path $PWD "smoke-app.err"
+            if (-not (Test-Path $dll)) { throw "StatMonitor.dll was not published." }
+            $process = Start-Process -FilePath "dotnet" -ArgumentList $dll -WindowStyle Hidden -PassThru -RedirectStandardOutput $stdout -RedirectStandardError $stderr
             try {
               Start-Sleep -Seconds 8
               if ($process.HasExited) {
-                throw "StatMonitor exited during startup with code $($process.ExitCode)"
+                $details = if (Test-Path $stderr) { Get-Content $stderr -Raw } else { "" }
+                throw "StatMonitor exited during startup with code $($process.ExitCode): $details"
               }
               Write-Output "StatMonitor WPF startup smoke test passed."
             } finally {
