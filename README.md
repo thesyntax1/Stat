@@ -139,7 +139,7 @@ Ayarlar `%APPDATA%\StatMonitor\settings.json` dosyasında saklanır. Uyarı geç
 
 ## Sıcaklık ve izin notları
 
-Windows bazı donanımlarda sıcaklık sensörlerini WMI üzerinden açmaz. Bu bir uygulama hatası değildir; sürücü veya firmware sınırı olabilir. Böylece sıcaklık kartı `N/A`, diğer kartlar normal çalışmaya devam eder. Bazı WMI performans sayaçları veya donanım sorguları yönetici izni isteyebilir; uygulama varsayılan olarak yönetici istemez.
+Windows bazı donanımlarda sıcaklık sensörlerini WMI üzerinden açmaz. Bu bir uygulama hatası değildir; sürücü veya firmware sınırı olabilir. Böyle bir durumda sıcaklık kartı `N/A`, diğer kartlar normal çalışmaya devam eder. Bazı WMI performans sayaçları veya donanım sorguları yönetici izni isteyebilir; uygulama varsayılan olarak yönetici istemez.
 
 Proses CPU değeri, çok çekirdekli sistemlerde toplam işlemci kapasitesine göre normalize edilir. Ağ değerleri TCP/IP performans sayaçlarından alınır; loopback, ISATAP ve Teredo sanal arayüzleri liste dışında tutulur. Disk, ağ ve süreç verileri anlık örneklerdir; kalıcı telemetri SQLite deposunda saklanır ve CSV dışa aktarma bağımsız olarak kullanılabilir.
 
