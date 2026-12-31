@@ -157,18 +157,7 @@ public sealed class SqliteTelemetryRepository : ITelemetryRepository
 
         await ExecuteLockedAsync(connection =>
         {
-            using (var pragma = connection.CreateCommand())
-            {
-                pragma.CommandText = "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;";
-                pragma.ExecuteNonQuery();
-            }
-
-            using (var command = connection.CreateCommand())
-            {
-                command.CommandText = SchemaSql;
-                command.ExecuteNonQuery();
-            }
-
+            InitializeSchema(connection);
             return 0;
         }, cancellationToken).ConfigureAwait(false);
         _initialized = true;
@@ -288,13 +277,82 @@ public sealed class SqliteTelemetryRepository : ITelemetryRepository
     public async Task<bool> CheckIntegrityAsync(CancellationToken cancellationToken = default)
     {
         await InitializeAsync(cancellationToken).ConfigureAwait(false);
-        return await ExecuteLockedAsync(connection =>
+        return await ExecuteLockedAsync(CheckIntegrity, cancellationToken).ConfigureAwait(false);
+    }
+
+    public async Task<bool> RecoverAsync(CancellationToken cancellationToken = default)
+    {
+        ThrowIfDisposed();
+        await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        var backupPath = string.Empty;
+        var moveAttempted = false;
+
+        try
         {
-            using var command = connection.CreateCommand();
-            command.CommandText = "PRAGMA integrity_check;";
-            var result = Convert.ToString(command.ExecuteScalar(), CultureInfo.InvariantCulture);
-            return string.Equals(result, "ok", StringComparison.OrdinalIgnoreCase);
-        }, cancellationToken).ConfigureAwait(false);
+            ThrowIfDisposed();
+            if (!File.Exists(_databasePath))
+            {
+                return false;
+            }
+
+            var needsRecovery = await Task.Run(() =>
+            {
+                try
+                {
+                    using var connection = CreateConnection();
+                    if (!CheckIntegrity(connection))
+                    {
+                        return true;
+                    }
+
+                    InitializeSchema(connection);
+                    return false;
+                }
+                catch (SqliteException)
+                {
+                    return true;
+                }
+            }, cancellationToken).ConfigureAwait(false);
+
+            if (!needsRecovery)
+            {
+                _initialized = true;
+                return false;
+            }
+
+            backupPath = $"{_databasePath}.corrupt-{DateTime.UtcNow:yyyyMMddHHmmssfff}.bak";
+            moveAttempted = true;
+            MoveDatabaseFiles(backupPath);
+            _initialized = false;
+
+            await Task.Run(() =>
+            {
+                using var connection = CreateConnection();
+                InitializeSchema(connection);
+            }, cancellationToken).ConfigureAwait(false);
+            _initialized = true;
+            return true;
+        }
+        catch
+        {
+            if (moveAttempted && File.Exists(backupPath))
+            {
+                try
+                {
+                    RestoreDatabaseFiles(backupPath);
+                }
+                catch
+                {
+                    // Preserve the backup for manual recovery if rollback fails.
+                }
+            }
+
+            throw;
+        }
+        finally
+        {
+            _gate.Release();
+        }
     }
 
     public async Task<IReadOnlyList<TelemetrySampleSummary>> LoadRecentAsync(
@@ -410,6 +468,67 @@ public sealed class SqliteTelemetryRepository : ITelemetryRepository
             connection.Dispose();
             throw;
         }
+    }
+
+    private static void InitializeSchema(SqliteConnection connection)
+    {
+        using (var pragma = connection.CreateCommand())
+        {
+            pragma.CommandText = "PRAGMA journal_mode=WAL; PRAGMA synchronous=NORMAL; PRAGMA foreign_keys=ON;";
+            pragma.ExecuteNonQuery();
+        }
+
+        using (var command = connection.CreateCommand())
+        {
+            command.CommandText = SchemaSql;
+            command.ExecuteNonQuery();
+        }
+    }
+
+    private static bool CheckIntegrity(SqliteConnection connection)
+    {
+        using var command = connection.CreateCommand();
+        command.CommandText = "PRAGMA integrity_check;";
+        var result = Convert.ToString(command.ExecuteScalar(), CultureInfo.InvariantCulture);
+        return string.Equals(result, "ok", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private void MoveDatabaseFiles(string backupPath)
+    {
+        File.Move(_databasePath, backupPath);
+        foreach (var suffix in new[] { "-wal", "-shm", "-journal" })
+        {
+            var source = _databasePath + suffix;
+            if (File.Exists(source))
+            {
+                File.Move(source, backupPath + suffix);
+            }
+        }
+    }
+
+    private void RestoreDatabaseFiles(string backupPath)
+    {
+        foreach (var suffix in new[] { "-wal", "-shm", "-journal" })
+        {
+            var target = _databasePath + suffix;
+            if (File.Exists(target))
+            {
+                File.Delete(target);
+            }
+
+            var backup = backupPath + suffix;
+            if (File.Exists(backup))
+            {
+                File.Move(backup, target);
+            }
+        }
+
+        if (File.Exists(_databasePath))
+        {
+            File.Delete(_databasePath);
+        }
+
+        File.Move(backupPath, _databasePath);
     }
 
     private static SqliteCommand CreateCommand(

@@ -8,6 +8,7 @@ public interface ITelemetryRepository : IDisposable
     Task AppendAsync(SystemSnapshot snapshot, CancellationToken cancellationToken = default);
     Task<int> PruneAsync(TimeSpan retention, CancellationToken cancellationToken = default);
     Task<bool> CheckIntegrityAsync(CancellationToken cancellationToken = default);
+    Task<bool> RecoverAsync(CancellationToken cancellationToken = default);
     Task<IReadOnlyList<TelemetrySampleSummary>> LoadRecentAsync(
         DateTime since,
         int limit = 500,

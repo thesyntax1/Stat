@@ -47,6 +47,32 @@ public sealed class SqliteTelemetryRepositoryTests
         }
     }
 
+    [TestMethod]
+    public async Task RecoveryBacksUpCorruptDatabaseAndCreatesCleanSchema()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"StatMonitor.Tests-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(directory);
+        var databasePath = Path.Combine(directory, "telemetry.db");
+        File.WriteAllText(databasePath, "not a sqlite database");
+        var repository = new SqliteTelemetryRepository(databasePath);
+
+        try
+        {
+            Assert.IsTrue(await repository.RecoverAsync());
+            Assert.AreEqual(0, await repository.GetSampleCountAsync());
+            Assert.IsTrue(await repository.CheckIntegrityAsync());
+            Assert.AreEqual(1, Directory.GetFiles(directory, "*.bak").Length);
+        }
+        finally
+        {
+            repository.Dispose();
+            if (Directory.Exists(directory))
+            {
+                Directory.Delete(directory, true);
+            }
+        }
+    }
+
     private static SystemSnapshot CreateSnapshot(DateTime timestamp)
     {
         return new SystemSnapshot(
