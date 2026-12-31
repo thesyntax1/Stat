@@ -339,7 +339,10 @@ public sealed class SqliteTelemetryRepository : ITelemetryRepository
     {
         var builder = new SqliteConnectionStringBuilder
         {
-            DataSource = _databasePath
+            DataSource = _databasePath,
+            // Operations are short-lived and serialized; disabling pooling also
+            // releases database file handles when a connection is disposed.
+            Pooling = false
         };
         var connection = new SqliteConnection(builder.ToString());
         try
