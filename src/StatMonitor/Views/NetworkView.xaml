@@ -95,7 +95,7 @@
                                         </StackPanel>
                                         <StackPanel Grid.Column="1" VerticalAlignment="Center">
                                             <TextBlock Text="{Binding LinkSpeedText}" Foreground="{DynamicResource TextPrimary}" />
-                                            <ProgressBar Value="{Binding UtilizationPercent}" Margin="0,6,0,0" />
+                                            <ProgressBar Value="{Binding UtilizationPercent, Mode=OneWay}" Margin="0,6,0,0" />
                                             <TextBlock Text="{Binding UtilizationText}" Style="{StaticResource CaptionStyle}" />
                                         </StackPanel>
                                         <StackPanel Grid.Column="2" VerticalAlignment="Center">
